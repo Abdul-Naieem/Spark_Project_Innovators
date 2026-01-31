@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Gift - Unified Gift Experience Prototype</title>
+
+    <!-- Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+        rel="stylesheet">
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#9333ea",
+                        "primary-dark": "#7e22ce",
+                        "primary-light": "#d8b4fe",
+                        "accent": "#a855f7",
+                        "accent-purple": "#a575e3",
+                        "background-light": "#fdfbf7",
+                        "background-dark": "#1a1025",
+                        "text-subtle": "#8e7b9e",
+                        "text-main": "#2d2436",
+                        "input-bg": "#f3e8ff",
+                    },
+                    fontFamily: {
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "body": ["Noto Sans", "sans-serif"],
+                        "serif": ["Playfair Display", "serif"],
+                    },
+                    borderRadius: { "DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1rem", "2xl": "1.25rem", "full": "9999px" },
+                    animation: {
+                        'fade-in-down': 'fadeInDown 1s ease-out forwards',
+                        'pulse-slow': 'pulseSlow 4s ease-in-out infinite',
+                        'bounce': 'bounce 3s infinite',
+                    },
+                    keyframes: {
+                        fadeInDown: {
+                            'from': { opacity: '0', transform: 'translateY(-20px)' },
+                            'to': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        pulseSlow: {
+                            '0%, 100%': { opacity: '1', transform: 'scale(1)' },
+                            '50%': { opacity: '.95', transform: 'scale(0.99)' },
+                        }
+                    }
+                },
+            },
+        }
+    </script>
+
+    <!-- React Dependencies -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/history@5/umd/history.development.js"></script>
+    <script src="https://unpkg.com/react-router@6.3.0/umd/react-router.development.js"></script>
+    <script src="https://unpkg.com/react-router-dom@6.3.0/umd/react-router-dom.development.js"></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+    <style>
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Custom form select arrow replacement */
+        select {
+            background-image: url(https://lh3.googleusercontent.com/aida-public/AB6AXuCSGFAt4sVrDr831TyZ7K4J_CU5Dzo9LIKXR_hItUu7U15y4A5-oWqdp-golui1qEz4fEIjsCdjRqEyLztD0ji-S-mP_TtrmqkA_rZW0VFWKEgclT0OzL00LbC1ECVD9NuhDy2gNYrb6H4xgpAykDJ4bIszxiaRaceK1q2gWN32v81CAUx-Op0pPzCCALFDmOKLPr33AltVjWV1DnAUQNk0mLq09adsdv5BQkf8UGBsQf_IJXfm5-cDA88RjsL6tnMN9xp63C8j0LKp)
+        }
+    </style>
+</head>
+
+<body
+    class="bg-background-light dark:bg-background-dark font-display text-text-main dark:text-white overflow-x-hidden min-h-screen">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, createContext, useContext } = React;
+        const { createRoot } = ReactDOM;
+        const { MemoryRouter, Routes, Route, Link, useNavigate } = ReactRouterDOM;
+
+        // --- Cart Context (uses sessionStorage - resets on page reload) ---
+        const CartContext = createContext();
+
+        const CartProvider = ({ children }) => {
+            const [cartItems, setCartItems] = useState([]);
+            const [cartTotal, setCartTotal] = useState(0);
+
+            // Clear cart on page load (sessionStorage is cleared on tab close, but we also clear it explicitly)
+            useEffect(() => {
+                // Clear any existing cart data on fresh page load
+                sessionStorage.removeItem('gift_cart');
+            }, []);
+
+            // Update cart total whenever items change
+            useEffect(() => {
+                const total = cartItems.reduce((sum, item) => sum + (item.price * item.qty), 0);
+                setCartTotal(total);
+                // Save to sessionStorage
+                sessionStorage.setItem('gift_cart', JSON.stringify(cartItems));
+            }, [cartItems]);
+
+            const addToCart = (item) => {
+                setCartItems(prev => {
+                    const existing = prev.find(i => i.id === item.id);
+                    if (existing) {
+                        return prev.map(i => i.id === item.id ? { ...i, qty: i.qty + 1 } : i);
+                    }
+                    return [...prev, { ...item, qty: 1 }];
+                });
+            };
+
+            const removeFromCart = (id) => {
+                setCartItems(prev => prev.filter(i => i.id !== id));
+            };
+
+            const updateQuantity = (id, delta) => {
+                setCartItems(prev => prev.map(item => {
+                    if (item.id === id) {
+                        const newQty = Math.max(0, item.qty + delta);
+                        return { ...item, qty: newQty };
+                    }
+                    return item;
+                }).filter(item => item.qty > 0));
+            };
+
+            const clearCart = () => {
+                setCartItems([]);
+                sessionStorage.removeItem('gift_cart');
+            };
+
+            const getCartCount = () => cartItems.reduce((sum, item) => sum + item.qty, 0);
+
+            return (
+                <CartContext.Provider value={{ 
+                    cartItems, setCartItems, cartTotal, 
+                    addToCart, removeFromCart, updateQuantity, clearCart, getCartCount 
+                }}>
+                    {children}
+                </CartContext.Provider>
+            );
+        };
+
+        const useCart = () => useContext(CartContext);
+
+        // --- Cart Icon Component (shown on all pages) ---
+        const CartIcon = ({ onClick }) => {
+            const { getCartCount } = useCart();
+            const navigate = useNavigate();
+            const count = getCartCount();
+
+            const handleClick = () => {
+                if (onClick) onClick();
+                else navigate('/cart');
+            };
+
+            return (
+                <button 
+                    onClick={handleClick}
+                    className="relative p-2 hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors"
+                >
+                    <span className="material-symbols-outlined text-2xl">shopping_cart</span>
+                    {count > 0 && (
+                        <span className="absolute top-0 right-0 size-5 bg-accent-purple text-white text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-white dark:border-background-dark">
+                            {count > 9 ? '9+' : count}
+                        </span>
+                    )}
+                </button>
+            );
+        };
+
+        // --- Components ---
+
+        const LandingPage = () => {
+            const navigate = useNavigate();
+            const [isCircleOpen, setIsCircleOpen] = useState(false);
+
+            return (
+                <div className="flex flex-col min-h-screen">
+                    <header className="w-full flex items-center justify-between px-6 py-6 md:px-12 md:py-8 lg:px-20 z-50 fixed top-0 left-0 bg-transparent">
+                        <div className="flex items-center gap-3">
+                            <div className="flex items-center justify-center text-primary">
+                                <span className="material-symbols-outlined text-[40px] md:text-[48px]" style={{ fontVariationSettings: "'FILL' 1, 'wght' 700" }}>redeem</span>
+                            </div>
+                            <h2 className="text-[#2d2436] dark:text-white text-3xl font-extrabold tracking-tight">Gift</h2>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <CartIcon />
+                            <div className="relative">
+                                <button
+                                    onClick={() => setIsCircleOpen(!isCircleOpen)}
+                                    className="flex items-center gap-2 justify-center rounded-lg h-10 px-4 bg-white dark:bg-[#2d1b3e] hover:bg-purple-50 dark:hover:bg-[#3d2b4e] shadow-sm border border-[#eaddf5] dark:border-[#3d2b4e] transition-colors text-sm font-semibold text-[#2d2436] dark:text-white"
+                                >
+                                    <span className="material-symbols-outlined text-[20px]">group</span>
+                                    <span className="hidden sm:inline">Your Circle</span>
+                                    <span className={`material-symbols-outlined text-[18px] transition-transform duration-200 ${isCircleOpen ? 'rotate-180' : ''}`}>expand_more</span>
+                                </button>
+                                {isCircleOpen && (
+                                    <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#2d1b3e] rounded-xl shadow-xl border border-[#eaddf5] dark:border-[#3d2b4e] overflow-hidden animate-fade-in-down origin-top-right z-50">
+                                        <div className="p-3 border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-[#2d1b3e]">
+                                            <h3 className="text-xs font-bold text-subtle uppercase tracking-wider">Favorites</h3>
+                                        </div>
+                                        <div className="py-1 max-h-60 overflow-y-auto">
+                                            <div className="px-4 py-3 hover:bg-purple-50 dark:hover:bg-[#3d2b4e] cursor-pointer flex items-center gap-3 transition-colors border-b border-gray-50 dark:border-gray-800 last:border-0">
+                                                <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900 flex items-center justify-center text-primary text-xs font-bold">EM</div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-medium text-[#2d2436] dark:text-white truncate">Emma Miller</p>
+                                                    <p className="text-xs text-subtle truncate">Sister</p>
+                                                </div>
+                                            </div>
+                                            <div className="px-4 py-3 hover:bg-purple-50 dark:hover:bg-[#3d2b4e] cursor-pointer flex items-center gap-3 transition-colors">
+                                                <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-300 text-xs font-bold">DJ</div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-medium text-[#2d2436] dark:text-white truncate">David Johnson</p>
+                                                    <p className="text-xs text-subtle truncate">Partner</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="p-2 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-[#251630]">
+                                            <button onClick={() => navigate('/invite')} className="w-full py-2 flex items-center justify-center gap-2 text-xs font-bold text-primary hover:text-primary-dark transition-colors rounded-lg hover:bg-black/5 dark:hover:bg-white/5">
+                                                <span className="material-symbols-outlined text-[16px]">add</span>
+                                                Add New Connection
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            <button onClick={() => navigate('/invite')} className="flex items-center justify-center rounded-lg h-10 px-6 bg-white dark:bg-[#2d1b3e] hover:bg-purple-50 dark:hover:bg-[#3d2b4e] shadow-sm border border-[#eaddf5] dark:border-[#3d2b4e] transition-colors text-sm font-semibold text-[#2d2436] dark:text-white">
+                                <span className="truncate">Invite</span>
+                            </button>
+                        </div>
+                    </header>
+                    <main className="flex-grow flex flex-col items-center justify-center relative w-full h-screen">
+                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-purple-50/40 to-background-light dark:from-[#251830] dark:via-background-dark dark:to-background-dark -z-10 pointer-events-none opacity-80"></div>
+                        <div className="flex flex-col items-center justify-center w-full max-w-5xl px-4 text-center z-10 space-y-10 md:space-y-16">
+                            <div className="space-y-4 animate-fade-in-down pt-12">
+                                <h1 className="text-[#2d2436] dark:text-white font-serif tracking-tight leading-tight">
+                                    <span className="block text-5xl md:text-7xl lg:text-8xl font-bold mb-4">Thoughtfully Curated,</span>
+                                    <span className="block text-3xl md:text-5xl lg:text-6xl text-primary font-medium">Beautifully Delivered.</span>
+                                </h1>
+                            </div>
+                            <div className="relative group cursor-pointer perspective-1000 transform transition-transform duration-500 hover:scale-105" onClick={() => navigate('/find')}>
+                                <div className="w-[300px] h-[300px] md:w-[500px] md:h-[500px] bg-contain bg-center bg-no-repeat relative z-10" data-alt="Clean white 3D gift box" style={{
+                                    backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuAfpHlRjFA0gVQMSHQOFwuRxEcpIZk6R5qIVTWmN11JqmrApwwjRaqJgottI4LTn3R6liJjakKyUThqEZb6TaPLHMGWoJQ-r87houU0aspnds7ExwjMbzM2L-eEFwypNvwv4D5-eTsQ6EklqrLCDZCXqBexLlN9yb6n4z4ZlZMdOr3rbzoGYG114IMAao4GXMf0AwfC5lfS2nXaoR2BIY1TttvMzTYSfAjv0KZD8IrwTXizmHFNQVf1J-FUGwSJWY0m-52ygpZikEs4')",
+                                    filter: "drop-shadow(0 30px 60px rgba(147, 51, 234, 0.15))",
+                                    maskImage: "radial-gradient(circle at center, black 60%, transparent 100%)",
+                                    WebkitMaskImage: "radial-gradient(circle at center, black 60%, transparent 100%)"
+                                }}></div>
+                            </div>
+                            <div className="flex flex-col items-center gap-3 animate-pulse-slow">
+                                <button onClick={() => navigate('/find')} className="group flex items-center gap-2 px-10 py-4 bg-primary hover:bg-primary-dark text-white border border-transparent text-sm md:text-base font-bold rounded-full shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                                    <span>Explore Collection</span>
+                                    <span className="material-symbols-outlined text-[20px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-10 left-10 hidden md:block opacity-10 dark:opacity-10 text-primary">
+                            <span className="material-symbols-outlined text-[64px] rotate-12">card_giftcard</span>
+                        </div>
+                        <div className="absolute top-32 right-20 hidden md:block opacity-10 dark:opacity-10 text-primary">
+                            <span className="material-symbols-outlined text-[48px] -rotate-12">star</span>
+                        </div>
+                    </main>
+                    <footer className="absolute bottom-0 w-full py-6 px-6 md:px-12 flex flex-col md:flex-row justify-between items-center text-xs text-subtle dark:text-[#8e7b9e]">
+                        <div className="flex gap-6 mb-4 md:mb-0">
+                            <a className="hover:text-primary transition-colors" href="#">About</a>
+                            <a className="hover:text-primary transition-colors" href="#">Contact</a>
+                            <a className="hover:text-primary transition-colors" href="#">Terms</a>
+                        </div>
+                        <p>© 2023 Gift Inc.</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const FindGiftPage = () => {
+            const navigate = useNavigate();
+            const [interest, setInterest] = useState("");
+            const [relationship, setRelationship] = useState("");
+            const [phone, setPhone] = useState("");
+            const [isCircleOpen, setIsCircleOpen] = useState(false);
+
+            const handleSearch = async () => {
+                // Validate required fields
+                if (!relationship || !interest) {
+                    alert('Please fill in all required fields');
+                    return;
+                }
+
+                // Store search params for loading page to use
+                localStorage.setItem('gift_search_params', JSON.stringify({
+                    interest: interest,
+                    relationship: relationship,
+                    phone: phone,
+                    budget: 2000
+                }));
+                
+                // Clear any previous recommendation data
+                localStorage.removeItem('gift_recommendation');
+                
+                // Navigate to loading page immediately (API call happens there)
+                navigate('/loading');
+            };
+
+            return (
+                <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#faf5ff] dark:bg-[#1e1b2e]">
+                    <header className="flex items-center justify-between whitespace-nowrap border-b border-solid border-b-purple-100 dark:border-b-[#2d2a42] px-6 lg:px-10 py-4 bg-white/80 dark:bg-[#1e1b2e]/80 backdrop-blur-md fixed top-0 w-full z-50">
+                        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
+                            <div className="flex items-center justify-center text-primary">
+                                <span className="material-symbols-outlined text-[32px] md:text-[40px]" style={{ fontVariationSettings: "'FILL' 1, 'wght' 700" }}>redeem</span>
+                            </div>
+                            <h2 className="text-[#2d2436] dark:text-white text-2xl md:text-3xl font-extrabold tracking-tight">Gift</h2>
+                        </div>
+                        <div className="flex flex-1 justify-end gap-3">
+                            <CartIcon />
+                            <div className="relative">
+                                <button
+                                    onClick={() => setIsCircleOpen(!isCircleOpen)}
+                                    className="flex items-center gap-2 justify-center rounded-lg h-10 px-4 bg-white dark:bg-[#2d1b3e] hover:bg-purple-50 dark:hover:bg-[#3d2b4e] shadow-sm border border-[#eaddf5] dark:border-[#3d2b4e] transition-colors text-sm font-semibold text-[#2d2436] dark:text-white"
+                                >
+                                    <span className="material-symbols-outlined text-[20px]">group</span>
+                                    <span className="hidden sm:inline">Your Circle</span>
+                                    <span className={`material-symbols-outlined text-[18px] transition-transform duration-200 ${isCircleOpen ? 'rotate-180' : ''}`}>expand_more</span>
+                                </button>
+                                {isCircleOpen && (
+                                    <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#2d1b3e] rounded-xl shadow-xl border border-[#eaddf5] dark:border-[#3d2b4e] overflow-hidden animate-fade-in-down origin-top-right z-50">
+                                        <div className="p-3 border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-[#2d1b3e]">
+                                            <h3 className="text-xs font-bold text-subtle uppercase tracking-wider">Favorites</h3>
+                                        </div>
+                                        <div className="py-1 max-h-60 overflow-y-auto">
+                                            <div className="px-4 py-3 hover:bg-purple-50 dark:hover:bg-[#3d2b4e] cursor-pointer flex items-center gap-3 transition-colors border-b border-gray-50 dark:border-gray-800 last:border-0">
+                                                <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900 flex items-center justify-center text-primary text-xs font-bold">EM</div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-medium text-[#2d2436] dark:text-white truncate">Emma Miller</p>
+                                                    <p className="text-xs text-subtle truncate">Sister</p>
+                                                </div>
+                                            </div>
+                                            <div className="px-4 py-3 hover:bg-purple-50 dark:hover:bg-[#3d2b4e] cursor-pointer flex items-center gap-3 transition-colors">
+                                                <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-300 text-xs font-bold">DJ</div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-medium text-[#2d2436] dark:text-white truncate">David Johnson</p>
+                                                    <p className="text-xs text-subtle truncate">Partner</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="p-2 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-[#251630]">
+                                            <button onClick={() => navigate('/invite')} className="w-full py-2 flex items-center justify-center gap-2 text-xs font-bold text-primary hover:text-primary-dark transition-colors rounded-lg hover:bg-black/5 dark:hover:bg-white/5">
+                                                <span className="material-symbols-outlined text-[16px]">add</span>
+                                                Add New Connection
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            <button onClick={() => navigate('/invite')} className="flex items-center justify-center rounded-lg h-10 px-6 bg-white dark:bg-[#2d1b3e] hover:bg-purple-50 dark:hover:bg-[#3d2b4e] shadow-sm border border-[#eaddf5] dark:border-[#3d2b4e] transition-colors text-sm font-semibold text-[#2d2436] dark:text-white">
+                                <span className="truncate">Invite</span>
+                            </button>
+                        </div>
+                    </header>
+                    <main className="flex-grow flex flex-col items-center justify-center px-4 pt-24 pb-10">
+                        <div className="w-full max-w-[800px] flex flex-col items-center gap-8 md:gap-10 animate-in fade-in zoom-in duration-500">
+                            <div className="text-center space-y-4 max-w-2xl px-4">
+                                <h1 className="text-4xl md:text-6xl font-black leading-tight tracking-tighter text-slate-900 dark:text-white">
+                                    Find the perfect gift <br className="hidden md:block" /> in seconds.
+                                </h1>
+                                <p className="text-base md:text-lg text-slate-500 dark:text-purple-200 font-medium max-w-lg mx-auto leading-relaxed">
+                                    Discover unique ideas tailored to their interests that create memories to last a lifetime.
+                                </p>
+                            </div>
+                            <div className="w-full max-w-[580px] bg-white dark:bg-[#2d2a42] rounded-3xl shadow-xl shadow-purple-200/40 dark:shadow-black/40 p-6 md:p-8 flex flex-col gap-5 border border-purple-50 dark:border-[#38354d]">
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-purple-300 ml-1" htmlFor="gift-recipient">Gift to</label>
+                                    <div className="relative">
+                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#6b21a8]">
+                                            <span className="material-symbols-outlined">person</span>
+                                        </div>
+                                        <select
+                                            value={relationship}
+                                            onChange={(e) => setRelationship(e.target.value)}
+                                            className="block w-full rounded-2xl border-0 py-4 pl-12 pr-10 text-slate-900 dark:text-white bg-input-bg dark:bg-[#38354d] placeholder:text-slate-400 dark:placeholder:text-purple-300 focus:ring-2 focus:ring-inset focus:ring-[#6b21a8] sm:text-base font-medium shadow-sm transition-all duration-200 appearance-none cursor-pointer"
+                                            id="gift-recipient"
+                                        >
+                                            <option disabled value="">Select relationship</option>
+                                            <option value="friend">Friend</option>
+                                            <option value="partner">Partner</option>
+                                            <option value="parent">Parent</option>
+                                            <option value="sibling">Sibling</option>
+                                            <option value="colleague">Colleague</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-purple-300 ml-1" htmlFor="phone-number">Recipient Identity</label>
+                                    <div className="relative">
+                                        <input
+                                            value={phone}
+                                            onChange={(e) => setPhone(e.target.value)}
+                                            className="block w-full rounded-2xl border-0 py-4 pl-4 pr-12 text-slate-900 dark:text-white bg-input-bg dark:bg-[#38354d] placeholder:text-slate-400 dark:placeholder:text-purple-300 focus:ring-2 focus:ring-inset focus:ring-[#6b21a8] sm:text-base font-medium shadow-sm transition-all duration-200"
+                                            id="phone-number"
+                                            placeholder="Phone number (for personalization)"
+                                            type="tel"
+                                        />
+                                        <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-[#6b21a8]">
+                                            <span className="material-symbols-outlined">smartphone</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-purple-300 ml-1" htmlFor="interest-search">Interests</label>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#6b21a8]">
+                                            <span className="material-symbols-outlined">search</span>
+                                        </div>
+                                        <input
+                                            value={interest}
+                                            onChange={(e) => setInterest(e.target.value)}
+                                            className="block w-full rounded-2xl border-0 py-4 pl-12 pr-4 text-slate-900 dark:text-white bg-input-bg dark:bg-[#38354d] placeholder:text-slate-400 dark:placeholder:text-purple-300 focus:ring-2 focus:ring-inset focus:ring-[#6b21a8] sm:text-base font-medium shadow-sm transition-all duration-200"
+                                            id="interest-search"
+                                            placeholder="Cooking, Gaming, Art..."
+                                            type="text"
+                                        />
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={handleSearch}
+                                    className="mt-4 flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-2xl h-14 bg-primary-light hover:bg-[#c084fc] text-[#6b21a8] text-lg font-bold leading-normal tracking-tight transition-all duration-200 shadow-lg shadow-purple-200/50 hover:shadow-purple-300/60 transform hover:-translate-y-0.5 active:translate-y-0"
+                                >
+                                    <span className="mr-2">Find Gifts</span>
+                                    <span className="material-symbols-outlined text-xl font-bold">arrow_forward</span>
+                                </button>
+                            </div>
+                            <div className="flex gap-6 items-center justify-center opacity-60 hover:opacity-100 transition-opacity duration-300">
+                                <div className="flex items-center text-slate-500 dark:text-purple-200 text-xs font-bold uppercase tracking-wide">
+                                    <span className="material-symbols-outlined mr-1.5 text-lg text-[#6b21a8]">verified_user</span> Private
+                                </div>
+                                <div className="flex items-center text-slate-500 dark:text-purple-200 text-xs font-bold uppercase tracking-wide">
+                                    <span className="material-symbols-outlined mr-1.5 text-lg text-[#6b21a8]">auto_awesome</span> AI Curated
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+                    <footer className="flex flex-col gap-6 px-5 py-8 text-center w-full border-t border-purple-100 dark:border-[#2d2a42] bg-white/50 dark:bg-[#1e1b2e]/50 backdrop-blur-sm">
+                        <div className="flex flex-wrap items-center justify-center gap-8">
+                            <a className="text-slate-500 hover:text-[#6b21a8] transition-colors text-sm font-semibold" href="#">Privacy</a>
+                            <a className="text-slate-500 hover:text-[#6b21a8] transition-colors text-sm font-semibold" href="#">Terms</a>
+                            <a className="text-slate-500 hover:text-[#6b21a8] transition-colors text-sm font-semibold" href="#">Support</a>
+                        </div>
+                        <p className="text-slate-400 text-xs font-medium">© 2024 Gift. All rights reserved.</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const LoadingPage = () => {
+            const navigate = useNavigate();
+            const [progress, setProgress] = useState(0);
+            const [statusText, setStatusText] = useState('analyzing preferences and matching styles');
+            const [apiComplete, setApiComplete] = useState(false);
+            const [error, setError] = useState(null);
+
+            // Make API call on mount
+            useEffect(() => {
+                const fetchRecommendations = async () => {
+                    try {
+                        // Get search params from localStorage
+                        const searchParamsStr = localStorage.getItem('gift_search_params');
+                        if (!searchParamsStr) {
+                            setError('No search parameters found. Please go back and try again.');
+                            return;
+                        }
+                        
+                        const searchParams = JSON.parse(searchParamsStr);
+                        console.log('Fetching recommendations with params:', searchParams);
+                        
+                        setStatusText('connecting to AI engine...');
+                        
+                        const response = await fetch('http://localhost:8000/recommend', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify(searchParams)
+                        });
+
+                        if (!response.ok) {
+                            throw new Error(`API returned status ${response.status}`);
+                        }
+
+                        setStatusText('curating your perfect gifts...');
+                        const data = await response.json();
+                        console.log('API Response:', data);
+
+                        // Store recommendation data in localStorage for CartPage
+                        localStorage.setItem('gift_recommendation', JSON.stringify(data));
+                        setApiComplete(true);
+                        setStatusText('gifts found! preparing your collection...');
+                        
+                    } catch (err) {
+                        console.error('Error calling recommendation API:', err);
+                        setError('Failed to get recommendations. Please make sure the API server is running.');
+                    }
+                };
+
+                fetchRecommendations();
+            }, []);
+
+            // Progress animation - goes to 90% while waiting, then jumps to 100% when API completes
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    setProgress(prev => {
+                        // If API is complete, jump to 100% and navigate
+                        if (apiComplete) {
+                            clearInterval(interval);
+                            setTimeout(() => navigate('/cart'), 500);
+                            return 100;
+                        }
+                        // Otherwise, slowly progress up to 90%
+                        if (prev >= 90) {
+                            return 90;
+                        }
+                        return prev + 0.5;
+                    });
+                }, 100);
+
+                return () => clearInterval(interval);
+            }, [navigate, apiComplete]);
+
+            // If there's an error, show it
+            if (error) {
+                return (
+                    <div className="flex flex-col items-center justify-center min-h-screen bg-[#FAF5FF] dark:bg-[#1a1625] p-8">
+                        <div className="text-red-500 text-xl mb-4">⚠️ {error}</div>
+                        <button 
+                            onClick={() => navigate('/find')}
+                            className="px-6 py-3 bg-primary text-white rounded-xl font-bold"
+                        >
+                            Go Back
+                        </button>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="relative flex min-h-screen w-full flex-col bg-[#FAF5FF] dark:bg-[#1a1625] font-display overflow-x-hidden group/design-root">
+                    <style>{`
+                        @keyframes gift-open-sequence {
+                            0%, 10% { transform: scale(1) rotate(0deg); }
+                            15% { transform: scale(1.05) rotate(-3deg); }
+                            20% { transform: scale(1.05) rotate(3deg); }
+                            25% { transform: scale(1.05) rotate(-3deg); }
+                            30% { transform: scale(1.1) translateY(-5px); } 
+                            85% { transform: scale(1.1) translateY(-5px); }
+                            92% { transform: scale(0.95); }
+                            100% { transform: scale(1); }
+                        }
+                        @keyframes fly-in-center {
+                            0% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.5); }
+                            20% { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(1); }
+                            80% { opacity: 0; transform: translate(0, 0) scale(0.2); }
+                            100% { opacity: 0; transform: translate(0, 0) scale(0.1); }
+                        }
+                        .animate-gift-main {
+                            animation: gift-open-sequence 3s ease-in-out infinite;
+                        }
+                        .animate-fly-in {
+                            animation: fly-in-center 3s ease-in-out infinite;
+                        }
+                    `}</style>
+                    <div className="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#E9D5FF]/40 via-transparent to-transparent"></div>
+                    <div className="layout-container flex h-full grow flex-col relative z-10">
+                        <header className="flex items-center justify-between whitespace-nowrap px-10 py-8">
+                            <div className="w-10"></div>
+                            <div className="flex items-center gap-3">
+                                <div className="flex items-center justify-center text-primary">
+                                    <span className="material-symbols-outlined text-[40px] md:text-[48px]" style={{ fontVariationSettings: "'FILL' 1, 'wght' 700" }}>redeem</span>
+                                </div>
+                                <h2 className="text-[#2d2436] dark:text-white text-3xl font-extrabold tracking-tight">Gift</h2>
+                            </div>
+                            <CartIcon />
+                        </header>
+                        <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 w-full max-w-[960px] mx-auto">
+                            <div className="flex flex-col items-center gap-10 mb-14">
+                                <div className="relative flex items-center justify-center">
+                                    <div className="absolute size-40 bg-[#E9D5FF]/40 blur-[60px] rounded-full animate-pulse"></div>
+                                    <div className="absolute size-28 bg-[#8B5CF6]/10 blur-2xl rounded-full"></div>
+
+                                    {/* Flying little gifts */}
+                                    <div className="absolute z-20 inset-0 pointer-events-none">
+                                        <div className="absolute left-1/2 top-1/2 -ml-3 -mt-3 animate-fly-in text-accent" style={{ '--tx': '-60px', '--ty': '-50px', animationDelay: '0.5s' }}>
+                                            <span className="material-symbols-outlined text-[24px]">redeem</span>
+                                        </div>
+                                        <div className="absolute left-1/2 top-1/2 -ml-3 -mt-3 animate-fly-in text-primary" style={{ '--tx': '60px', '--ty': '-40px', animationDelay: '0.8s' }}>
+                                            <span className="material-symbols-outlined text-[20px]">card_giftcard</span>
+                                        </div>
+                                        <div className="absolute left-1/2 top-1/2 -ml-3 -mt-3 animate-fly-in text-purple-400" style={{ '--tx': '-50px', '--ty': '50px', animationDelay: '1.2s' }}>
+                                            <span className="material-symbols-outlined text-[22px]">shopping_bag</span>
+                                        </div>
+                                        <div className="absolute left-1/2 top-1/2 -ml-3 -mt-3 animate-fly-in text-pink-500" style={{ '--tx': '50px', '--ty': '60px', animationDelay: '1.5s' }}>
+                                            <span className="material-symbols-outlined text-[18px]">favorite</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="relative z-10 bg-white dark:bg-[#2d2640] p-10 rounded-[2.5rem] shadow-2xl shadow-[#E9D5FF]/20 border border-[#E9D5FF]/20 dark:border-[#453c5c] animate-gift-main">
+                                        <span className="material-symbols-outlined text-[88px] text-[#8B5CF6]" style={{ fontSize: '88px' }}>card_giftcard</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col items-center text-center max-w-lg gap-3">
+                                    <h2 className="text-[#4C1D95] dark:text-white tracking-tight text-[32px] font-bold leading-tight">
+                                        Curating the perfect gifts...
+                                    </h2>
+                                    <p className="text-[#6D28D9]/80 dark:text-[#b39ddb] text-lg font-medium">
+                                        {statusText}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-full max-w-[420px] flex flex-col gap-4 p-4">
+                                <div className="flex gap-6 justify-between items-end">
+                                    <p className="text-[#4C1D95] dark:text-white text-xs font-bold leading-normal uppercase tracking-wider">Processing</p>
+                                    <p className="text-[#6D28D9] dark:text-accent text-sm font-bold leading-normal">{progress}%</p>
+                                </div>
+                                <div className="h-2.5 w-full rounded-full bg-[#E9D5FF]/30 dark:bg-[#453c5c] overflow-hidden">
+                                    <div className="h-full rounded-full bg-[#8B5CF6] shadow-[0_0_15px_rgba(139,92,246,0.6)]" style={{ width: `${progress}%`, transition: 'width 0.1s linear' }}></div>
+                                </div>
+                            </div>
+                            <div className="mt-20 w-full opacity-20 blur-[2px] pointer-events-none select-none grayscale mix-blend-multiply dark:mix-blend-screen">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-6 px-8">
+                                    <div className="aspect-[3/4] bg-[#E9D5FF]/20 rounded-2xl"></div>
+                                    <div className="aspect-[3/4] bg-[#E9D5FF]/20 rounded-2xl translate-y-8"></div>
+                                    <div className="aspect-[3/4] bg-[#E9D5FF]/20 rounded-2xl"></div>
+                                    <div className="aspect-[3/4] bg-[#E9D5FF]/20 rounded-2xl translate-y-8"></div>
+                                </div>
+                            </div>
+                        </main>
+                    </div>
+                </div>
+            );
+        };
+
+        const CartPage = () => {
+            const navigate = useNavigate();
+            const [isSearchVisible, setIsSearchVisible] = useState(false);
+            const [isBillSummaryOpen, setIsBillSummaryOpen] = useState(false);
+
+            // Default fallback items (used if no recommendation data)
+            const defaultItems = [
+                { id: 1, name: "Artisan Mug", description: "Handmade Ceramic", price: 24.00, qty: 1, image: "https://lh3.googleusercontent.com/aida-public/AB6AXuCXTQcK19fA8eYWUmjcdSAYyADYA-MdZCa0W8jpRkiuQbBZMMX34VPeJM6lVpXg72YSrGQDCnT7GpWvDnmw5HVqUjFHD1J59ovX7w2oh8AHH1ytxLHEIa1iq_x5YrIWqNeTmdUv2k9D_F5IxWMJnUmYZL3y1U4k8pIkqjIxqgM9vphyZcECgs5NeJ_RZUDs4cy95i-_Co42e6vpdNbYs25eZnsG_p7-YMCgP6VAequXejTSSGX0X91hidjX3JXHXAj85Jzquzt8fBRw" },
+                { id: 2, name: "Silk Scarf", description: "100% Mulberry Silk", price: 45.00, qty: 1, image: "https://lh3.googleusercontent.com/aida-public/AB6AXuAIGMzBlYPGI3La5PPI9ZNTBfF8yFyotl097nGJVZrBpO-oS-gkWdjhkcEikH1Z_tMLGNSNiVNKbfLHQAEJnBGNh_1eHB35EEIOIcW4kJTkqxG3_fbXPiZIvqxfZ1qOhKiaYDtQqRf6A9GawCTjMFfH0qln7e3aZwZGnoRubXlQTQjhxf-Sw0SknOaQ84ZmrQLwicAsrdNImb9d2iBqa_7m7hRdRPRPKkxiPsP0JNQcSEm8x5YhSPIHL5JlbyC21BK_VW6xs2__ZadX" },
+                { id: 3, name: "Journal", description: "Vintage Leather", price: 32.00, qty: 1, image: "https://lh3.googleusercontent.com/aida-public/AB6AXuBWT-NHtw7vtNBultvEUGAE6MEsUchndc6-94c1ueMAmABDqcMkIQVVZ4Iyc0PteYTmOLr5kBRrOxZ6A-rFrx7O51VjOdKjRHb9c0w0QhHMtSl7ev-EVyqminuE8q9b0YHL0sdEmhRNldjbcxfTCfO0U0-nKr9lwclp0QxLI7P0xrkCPArmtJPUCnCFHQyg-5RyQWEA5-AMu_5Hoa-IcYzxsgoKwxbZkVxF9sfz-Gv6d5tJYClOgHpFl132ZmcQhuSYI4pEPb1UrMPV" },
+            ];
+
+            const [allItems, setAllItems] = useState([]);
+            const { setCartItems } = useCart();
+
+            // Load recommendation data from localStorage on mount
+            useEffect(() => {
+                try {
+                    const storedData = localStorage.getItem('gift_recommendation');
+                    if (storedData) {
+                        const data = JSON.parse(storedData);
+                        console.log('Loaded recommendation data:', data);
+                        
+                        // Check if data has items/recommendations array
+                        // API returns: { items: [...], additional_recommendations: [...] }
+                        let recommendations = [];
+                        if (data.items && Array.isArray(data.items)) {
+                            recommendations = [...data.items];
+                        }
+                        if (data.additional_recommendations && Array.isArray(data.additional_recommendations)) {
+                            recommendations = [...recommendations, ...data.additional_recommendations];
+                        }
+                        // Fallback for other formats
+                        if (recommendations.length === 0) {
+                            recommendations = data.recommendations || data.products || (Array.isArray(data) ? data : []);
+                        }
+                        
+                        if (Array.isArray(recommendations) && recommendations.length > 0) {
+                            const items = recommendations.map((item, index) => ({
+                                id: item.product_variant_id || item.id || index + 1,
+                                name: item.product_name || item.name || 'Gift Item',
+                                description: item.sub_category_name || item.category || item.category_name || item.subcategory_name || item.description || '',
+                                price: parseFloat(item.price || item.mrp || 0),
+                                qty: index < 3 ? 1 : 0, // First 3 items in cart, rest as recommendations
+                                image: item.image_url || item.Image_Link || item.image_link || item.image || '',
+                                match: index >= 3 // Mark items not in cart as "match" recommendations
+                            }));
+                            setAllItems(items);
+                        } else {
+                            console.log('No valid recommendations found, using defaults');
+                            setAllItems(defaultItems);
+                        }
+                    } else {
+                        console.log('No stored recommendation data, using defaults');
+                        setAllItems(defaultItems);
+                    }
+                } catch (error) {
+                    console.error('Error loading recommendation data:', error);
+                    setAllItems(defaultItems);
+                }
+            }, []);
+
+            // Sync cart items with global context whenever they change
+            useEffect(() => {
+                const inCart = allItems.filter(item => item.qty > 0);
+                setCartItems(inCart);
+            }, [allItems, setCartItems]);
+
+            const updateQty = (id, delta) => {
+                setAllItems(items => items.map(item => {
+                    if (item.id === id) {
+                        return { ...item, qty: Math.max(0, item.qty + delta) };
+                    }
+                    return item;
+                }));
+            };
+
+            const cartItems = allItems.filter(item => item.qty > 0);
+            const recommendedItems = allItems.filter(item => item.qty === 0);
+
+            const subtotal = cartItems.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const gst = subtotal * 0.09;
+            const cgst = subtotal * 0.09;
+            const totalTax = gst + cgst;
+            const total = subtotal + totalTax;
+
+            return (
+                <div className="bg-background-light dark:bg-[#181024] text-[#1d192b] dark:text-white font-display overflow-x-hidden pb-48 min-h-screen">
+                    <header className="sticky top-0 z-40 w-full bg-background-light/90 dark:bg-[#181024]/90 backdrop-blur-md border-b border-[#f0eef6] dark:border-[#2d1f45]">
+                        <div className="px-4 md:px-10 py-3 max-w-7xl mx-auto flex items-center justify-between">
+                            <div className="flex items-center gap-4 cursor-pointer" onClick={() => navigate('/')}>
+                                <div className="flex items-center gap-3">
+                                    <div className="flex items-center justify-center text-primary">
+                                        <span className="material-symbols-outlined text-[32px] md:text-[40px]" style={{ fontVariationSettings: "'FILL' 1, 'wght' 700" }}>redeem</span>
+                                    </div>
+                                    <h2 className="text-[#2d2436] dark:text-white text-2xl md:text-3xl font-extrabold tracking-tight">Gift</h2>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4 md:gap-8">
+                                <nav className="hidden md:flex items-center gap-6">
+                                    <a className="text-sm font-medium hover:text-accent-purple transition-colors" href="#">Gifts</a>
+                                    <a className="text-sm font-medium hover:text-accent-purple transition-colors" href="#">About</a>
+                                    <a className="text-sm font-medium hover:text-accent-purple transition-colors" href="#">Contact</a>
+                                </nav>
+                                <button className="relative p-2 hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors">
+                                    <span className="material-symbols-outlined text-2xl">shopping_cart</span>
+                                    <span className="absolute top-1 right-0 size-4 bg-accent-purple text-white text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-background-light dark:border-background-dark">3</span>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+                    <main className="max-w-7xl mx-auto px-4 md:px-10 pt-8">
+                        <section className="relative w-full flex flex-col items-center mb-16">
+                            <div className="text-center mb-8 z-10">
+                                <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-2">Your Gift Box</h1>
+                                <p className="text-slate-500 dark:text-slate-400">Review your specially selected items</p>
+                            </div>
+                            <div className="relative w-full max-w-4xl min-h-[400px] flex justify-center items-end pb-12">
+                                <div className="absolute bottom-0 w-full h-64 md:h-80 bg-gradient-to-t from-[#efeaff] to-transparent dark:from-[#a575e3]/10 dark:to-transparent rounded-b-3xl -z-10 opacity-60"></div>
+                                <div className="absolute bottom-0 w-64 h-48 md:w-96 md:h-64 bg-[url('https://images.unsplash.com/photo-1607344645830-6e84163477ad?auto=format&fit=crop&q=80&w=800')] bg-cover bg-center bg-no-repeat rounded-xl shadow-2xl opacity-20 blur-sm translate-y-4 hue-rotate-[240deg] saturate-50"></div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 w-full px-4 z-10 translate-y-8">
+                                    {cartItems.map((item, idx) => (
+                                        <div key={item.id} className={`group relative bg-white dark:bg-[#251b36] p-4 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.4)] border border-slate-100 dark:border-slate-800 transition-transform hover:-translate-y-2 duration-300 ${idx === 1 ? 'md:-translate-y-12' : ''}`}>
+                                            <div className="relative aspect-[4/3] w-full mb-4 overflow-hidden rounded-lg bg-slate-100">
+                                                <div className="w-full h-full bg-cover bg-center" style={{ backgroundImage: `url('${item.image}')` }}></div>
+                                            </div>
+                                            <div className="flex justify-between items-start">
+                                                <div>
+                                                    <h3 className="font-bold text-lg leading-tight">{item.name}</h3>
+                                                    <p className="text-slate-400 text-sm mt-1">{item.description}</p>
+                                                </div>
+                                                <span className="font-bold text-lg text-[#5a3a85] dark:text-[#d0bdf4]">${item.price.toFixed(2)}</span>
+                                            </div>
+                                            <div className="mt-4 flex items-center justify-between border-t border-slate-100 dark:border-slate-700 pt-3">
+                                                <div className="flex items-center bg-background-light dark:bg-background-dark rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden h-8">
+                                                    <button onClick={() => updateQty(item.id, -1)} className="px-2 h-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 transition-colors">
+                                                        <span className="material-symbols-outlined text-xs">remove</span>
+                                                    </button>
+                                                    <span className="px-2 text-xs font-semibold w-6 text-center">{item.qty}</span>
+                                                    <button onClick={() => updateQty(item.id, 1)} className="px-2 h-full hover:bg-accent-purple hover:text-white text-accent-purple transition-colors">
+                                                        <span className="material-symbols-outlined text-xs">add</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+                        <section className="max-w-4xl mx-auto mt-20 mb-20">
+                            <div className="flex items-center justify-between mb-6 px-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="size-8 rounded-full bg-accent-purple/10 text-accent-purple flex items-center justify-center">
+                                        <span className="material-symbols-outlined">auto_awesome</span>
+                                    </div>
+                                    <h2 className="text-2xl font-bold tracking-tight">You might also like</h2>
+                                </div>
+                                <div className="flex gap-2">
+                                    <button className="size-8 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-accent-purple hover:border-accent-purple transition-colors">
+                                        <span className="material-symbols-outlined text-lg">arrow_back</span>
+                                    </button>
+                                    <button className="size-8 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-accent-purple hover:border-accent-purple transition-colors">
+                                        <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="relative px-4">
+                                <div className="flex gap-4 overflow-x-auto scrollbar-hide pb-4 snap-x">
+                                    {recommendedItems.map(item => (
+                                        <div key={item.id} className="min-w-[300px] md:min-w-[360px] flex items-stretch gap-4 rounded-xl bg-white dark:bg-[#251b36] p-4 shadow-sm border border-slate-200 dark:border-slate-800 snap-center">
+                                            <div className="w-24 h-24 md:w-32 md:h-32 shrink-0 bg-slate-100 rounded-lg overflow-hidden">
+                                                <div className="w-full h-full bg-cover bg-center" style={{ backgroundImage: `url('${item.image}')` }}></div>
+                                            </div>
+                                            <div className="flex flex-col justify-between flex-1 py-1">
+                                                <div>
+                                                    <div className="flex justify-between items-start">
+                                                        <h3 className="font-bold text-base md:text-lg leading-tight">{item.name}</h3>
+                                                        {item.match && (
+                                                            <div className="bg-purple-100 text-purple-700 text-[10px] font-bold px-2 py-0.5 rounded-full dark:bg-purple-900 dark:text-purple-100">Match</div>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-accent-purple font-bold text-lg mt-1">${item.price.toFixed(2)}</p>
+                                                </div>
+                                                <div className="flex justify-end mt-2">
+                                                    <div className="flex items-center bg-background-light dark:bg-background-dark rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden h-9">
+                                                        <button onClick={() => updateQty(item.id, -1)} className="px-3 h-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 transition-colors">
+                                                            <span className="material-symbols-outlined text-sm">remove</span>
+                                                        </button>
+                                                        <span className="px-2 text-sm font-semibold w-8 text-center">{item.qty}</span>
+                                                        <button onClick={() => updateQty(item.id, 1)} className="px-3 h-full hover:bg-accent-purple hover:text-white text-accent-purple transition-colors">
+                                                            <span className="material-symbols-outlined text-sm">add</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {recommendedItems.length === 0 && (
+                                        <div className="w-full text-center py-10 text-slate-400 italic">
+                                            All items are in your cart!
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="mt-8 flex justify-center w-full px-4 h-14">
+                                {/* Placeholder space for the fixed button */}
+                            </div>
+                            <div className="fixed bottom-36 left-1/2 -translate-x-1/2 z-40 w-full max-w-md px-4 perspective-1000">
+                                {!isSearchVisible ? (
+                                    <button
+                                        onClick={() => setIsSearchVisible(true)}
+                                        className="mx-auto w-full md:w-auto px-8 py-3 rounded-full bg-purple-100 dark:bg-[#3d2b4e] text-accent-purple border border-accent-purple/20 shadow-xl hover:shadow-2xl hover:bg-purple-200 hover:text-primary transition-all font-semibold text-sm flex items-center justify-center gap-2 group animate-fade-in-down"
+                                    >
+                                        <span className="material-symbols-outlined transition-colors">add_circle</span>
+                                        Missed something? Add it now
+                                    </button>
+                                ) : (
+                                    <div className="absolute bottom-0 left-0 w-full flex items-center gap-2 z-50 animate-[slideUp_0.4s_cubic-bezier(0.16,1,0.3,1)_forwards]">
+                                        <div className="relative flex-1">
+                                            <input
+                                                autoFocus
+                                                type="text"
+                                                placeholder="Search for extra items..."
+                                                className="w-full pl-10 pr-4 py-3 rounded-full border border-accent-purple/30 focus:border-accent-purple focus:ring-2 focus:ring-accent-purple/20 bg-white dark:bg-[#251b36] text-sm outline-none shadow-2xl dark:text-white"
+                                            />
+                                            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-accent-purple">search</span>
+                                        </div>
+                                        <button
+                                            onClick={() => setIsSearchVisible(false)}
+                                            className="p-3 rounded-full bg-white dark:bg-[#251b36] text-slate-400 hover:text-red-500 border border-slate-200 dark:border-slate-700 shadow-xl hover:shadow-2xl transition-all"
+                                        >
+                                            <span className="material-symbols-outlined text-xl">close</span>
+                                        </button>
+                                        <style>{`
+                                            @keyframes slideUp {
+                                                from { opacity: 0; transform: translateY(20px); }
+                                                to { opacity: 1; transform: translateY(0); }
+                                            }
+                                        `}</style>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                    </main>
+                    <div className="fixed bottom-0 left-0 w-full z-50">
+                        {isBillSummaryOpen && (
+                            <div className="absolute bottom-full left-0 w-full animate-fade-in-down mb-4 px-4">
+                                <div className="max-w-lg mx-auto bg-white dark:bg-[#2d1b3e] rounded-2xl shadow-2xl border border-purple-100 dark:border-[#3d2b4e] overflow-hidden p-6">
+                                    <div className="flex justify-between items-center mb-4 border-b border-gray-100 dark:border-gray-700 pb-2">
+                                        <h3 className="font-bold text-lg">Bill Details</h3>
+                                        <button onClick={() => setIsBillSummaryOpen(false)} className="p-1 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full">
+                                            <span className="material-symbols-outlined">close</span>
+                                        </button>
+                                    </div>
+                                    <div className="space-y-3 text-sm">
+                                        {cartItems.map(item => (
+                                            <div key={item.id} className="flex justify-between">
+                                                <span className="text-gray-600 dark:text-gray-300">{item.name} (x{item.qty})</span>
+                                                <span className="font-medium">${(item.price * item.qty).toFixed(2)}</span>
+                                            </div>
+                                        ))}
+                                        <div className="border-t border-dashed border-gray-200 dark:border-gray-700 my-2 pt-2 space-y-2">
+                                            <div className="flex justify-between text-xs text-gray-500">
+                                                <span>Subtotal</span>
+                                                <span>${subtotal.toFixed(2)}</span>
+                                            </div>
+                                            <div className="flex justify-between text-xs text-gray-500">
+                                                <span>GST (9%)</span>
+                                                <span>${gst.toFixed(2)}</span>
+                                            </div>
+                                            <div className="flex justify-between text-xs text-gray-500">
+                                                <span>CGST (9%)</span>
+                                                <span>${cgst.toFixed(2)}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex justify-between font-bold text-lg pt-2 border-t border-gray-100 dark:border-gray-700">
+                                            <span>Total</span>
+                                            <span className="text-primary">${total.toFixed(2)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        <div className="max-w-7xl mx-auto px-4 md:px-10">
+                            <button
+                                onClick={() => setIsBillSummaryOpen(!isBillSummaryOpen)}
+                                className="w-full bg-accent-purple hover:bg-[#8f5cd6] transition-colors backdrop-blur-sm text-white px-6 py-3 rounded-t-2xl flex flex-wrap items-center justify-between gap-4 text-xs font-medium shadow-2xl relative z-10 cursor-pointer"
+                            >
+                                <div className="flex items-center gap-2 bg-white/20 px-3 py-1.5 rounded-full backdrop-blur-sm">
+                                    <span className="material-symbols-outlined text-[16px]">{isBillSummaryOpen ? 'expand_more' : 'receipt_long'}</span>
+                                    <span className="uppercase tracking-widest font-bold text-[10px]">Bill Summary</span>
+                                </div>
+                                <div className="flex items-center gap-6 ml-auto">
+                                    <div className="flex items-center gap-2">
+                                        <span className="opacity-80">Subtotal:</span>
+                                        <span className="font-bold">${subtotal.toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="opacity-80">Delivery:</span>
+                                        <span className="font-bold text-green-200">FREE</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="opacity-80">Tax:</span>
+                                        <span className="font-bold">${totalTax.toFixed(2)}</span>
+                                    </div>
+                                </div>
+                            </button>
+                            <div className="bg-white dark:bg-[#181024] border-x border-b border-slate-200 dark:border-slate-800 shadow-[0_-10px_30px_rgba(0,0,0,0.1)] p-4 md:px-10 relative mb-4 rounded-b-2xl">
+                                <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-1">
+                                    <div className="flex items-center gap-3 order-2 md:order-1 opacity-70 grayscale hover:grayscale-0 transition-all">
+                                        <div className="h-8 px-2 bg-slate-100 dark:bg-slate-800 rounded flex items-center justify-center border border-slate-200 dark:border-slate-700">
+                                            <span className="font-bold italic text-blue-800 dark:text-blue-400 text-xs">VISA</span>
+                                        </div>
+                                        <div className="h-8 px-2 bg-slate-100 dark:bg-slate-800 rounded flex items-center justify-center border border-slate-200 dark:border-slate-700 relative overflow-hidden">
+                                            <div className="flex -space-x-1">
+                                                <div className="size-4 rounded-full bg-red-500/80"></div>
+                                                <div className="size-4 rounded-full bg-orange-500/80"></div>
+                                            </div>
+                                        </div>
+                                        <div className="h-8 px-2 bg-slate-100 dark:bg-slate-800 rounded flex items-center justify-center border border-slate-200 dark:border-slate-700 gap-1">
+                                            <span className="material-symbols-outlined text-sm">rocket_launch</span>
+                                            <span className="font-semibold text-xs">Pay</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-6 w-full md:w-auto justify-between order-1 md:order-2">
+                                        <div className="text-right">
+                                            <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Payable Amount</p>
+                                            <p className="text-2xl font-extrabold text-[#1d192b] dark:text-white leading-none">${total.toFixed(2)}</p>
+                                        </div>
+                                        <button 
+                                            onClick={() => navigate('/payment')}
+                                            className="flex-1 md:flex-none h-12 bg-accent-purple hover:bg-[#8f5cd6] text-white px-10 rounded-xl font-bold text-lg shadow-lg shadow-accent-purple/30 flex items-center justify-center gap-2 transition-all active:scale-95"
+                                        >
+                                            Pay Now
+                                            <span className="material-symbols-outlined">arrow_forward</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const InvitePage = () => {
+            const navigate = useNavigate();
+            const [name, setName] = useState("");
+            const [phone, setPhone] = useState("");
+            const [relationship, setRelationship] = useState("");
+            const [searchQuery, setSearchQuery] = useState("");
+            const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+            const relationships = [
+                "Friend", "Best Friend", "Boyfriend", "Girlfriend", "Husband", "Wife", "Partner",
+                "Mother", "Father", "Brother", "Sister", "Son", "Daughter",
+                "Grandfather", "Grandmother", "Uncle", "Aunt", "Cousin", "Niece", "Nephew",
+                "Colleague", "Boss", "Employee", "Mentor", "Teacher", "Student",
+                "Neighbor", "Roommate", "Classmate", "Teammate"
+            ];
+
+            const filteredRelationships = relationships.filter(r =>
+                r.toLowerCase().includes(searchQuery.toLowerCase())
+            );
+
+            const handleInvite = () => {
+                alert(`Invitation sent to ${name} (${phone}) - ${relationship}`);
+                navigate('/');
+            };
+
+            return (
+                <div className="flex flex-col min-h-screen bg-background-light dark:bg-background-dark text-text-main dark:text-white font-display">
+                    <header className="w-full flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-white/50 dark:bg-[#1a1025]/50 backdrop-blur-md sticky top-0 z-50">
+                        <div className="flex items-center gap-2 cursor-pointer hover:text-primary transition-colors" onClick={() => navigate('/')}>
+                            <span className="material-symbols-outlined">arrow_back</span>
+                            <span className="font-bold text-lg">Back</span>
+                        </div>
+                        <h2 className="text-lg font-bold">Invite</h2>
+                        <CartIcon />
+                    </header>
+                    <main className="flex-grow flex items-center justify-center p-4">
+                        <div className="w-full max-w-md bg-white dark:bg-[#2d1b3e] rounded-3xl shadow-xl shadow-purple-200/20 dark:shadow-none p-8 space-y-6 border border-purple-50 dark:border-[#3d2b4e]">
+                            <div className="text-center space-y-2 mb-6">
+                                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary mb-4">
+                                    <span className="material-symbols-outlined text-3xl">person_add</span>
+                                </div>
+                                <h1 className="text-2xl font-bold">Invite Someone Special</h1>
+                                <p className="text-sm text-subtle">Send them an invite to join Gift.</p>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold uppercase tracking-wider text-subtle ml-1">Name</label>
+                                <input
+                                    type="text"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    placeholder="Enter full name"
+                                    className="w-full px-4 py-3.5 rounded-xl bg-input-bg dark:bg-[#3d2b4e] border-none focus:ring-2 focus:ring-primary placeholder:text-gray-400 dark:text-white"
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold uppercase tracking-wider text-subtle ml-1">Phone Number</label>
+                                <input
+                                    type="tel"
+                                    value={phone}
+                                    onChange={(e) => setPhone(e.target.value)}
+                                    placeholder="Enter phone number"
+                                    className="w-full px-4 py-3.5 rounded-xl bg-input-bg dark:bg-[#3d2b4e] border-none focus:ring-2 focus:ring-primary placeholder:text-gray-400 dark:text-white"
+                                />
+                            </div>
+
+                            <div className="space-y-2 relative">
+                                <label className="text-xs font-bold uppercase tracking-wider text-subtle ml-1">Relationship</label>
+                                <div
+                                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                                    className="w-full px-4 py-3.5 rounded-xl bg-input-bg dark:bg-[#3d2b4e] cursor-pointer flex justify-between items-center select-none"
+                                >
+                                    <span className={relationship ? "text-text-main dark:text-white font-medium" : "text-gray-400"}>
+                                        {relationship || "Select relationship"}
+                                    </span>
+                                    <span className="material-symbols-outlined text-gray-500">expand_more</span>
+                                </div>
+
+                                {isDropdownOpen && (
+                                    <div className="absolute z-20 top-full left-0 w-full mt-2 bg-white dark:bg-[#2d1b3e] rounded-xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-hidden animate-fade-in-down">
+                                        <div className="p-2 border-b border-gray-100 dark:border-gray-700">
+                                            <div className="relative">
+                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-gray-400 text-lg">search</span>
+                                                <input
+                                                    type="text"
+                                                    autoFocus
+                                                    value={searchQuery}
+                                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    placeholder="Search..."
+                                                    className="w-full pl-9 pr-3 py-2 rounded-lg bg-gray-50 dark:bg-[#1a1025] text-sm border-none focus:ring-1 focus:ring-primary dark:text-white"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="max-h-60 overflow-y-auto custom-scrollbar">
+                                            {filteredRelationships.map((rel) => (
+                                                <div
+                                                    key={rel}
+                                                    onClick={() => {
+                                                        setRelationship(rel);
+                                                        setIsDropdownOpen(false);
+                                                    }}
+                                                    className="px-4 py-3 hover:bg-purple-50 dark:hover:bg-[#4d3b5e] cursor-pointer transition-colors border-b border-gray-50 dark:border-white/5 last:border-0 text-sm font-medium"
+                                                >
+                                                    {rel}
+                                                </div>
+                                            ))}
+                                            {filteredRelationships.length === 0 && (
+                                                <div className="px-4 py-3 text-gray-400 text-sm text-center">No matches found</div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <button
+                                onClick={handleInvite}
+                                disabled={!name || !phone || !relationship}
+                                className="w-full h-14 mt-6 bg-primary hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold shadow-lg shadow-purple-200/50 hover:shadow-purple-300/60 transition-all active:scale-95 flex items-center justify-center gap-2"
+                            >
+                                <span>Invite your {relationship ? relationship.toLowerCase() : '...'}</span>
+                                <span className="material-symbols-outlined">send</span>
+                            </button>
+                        </div>
+                    </main>
+                </div>
+            )
+        }
+
+        // --- Payment Page ---
+        const PaymentPage = () => {
+            const navigate = useNavigate();
+            const { cartTotal, clearCart } = useCart();
+            const [selectedMethod, setSelectedMethod] = useState(null);
+
+            const paymentMethods = [
+                { id: 'upi', name: 'UPI', icon: 'account_balance', description: 'Pay using any UPI app' },
+                { id: 'card', name: 'Credit/Debit Card', icon: 'credit_card', description: 'Visa, Mastercard, RuPay' },
+                { id: 'netbanking', name: 'Net Banking', icon: 'account_balance_wallet', description: 'All major banks supported' },
+                { id: 'cod', name: 'Cash on Delivery', icon: 'payments', description: 'Pay when you receive' },
+            ];
+
+            const handlePayment = (method) => {
+                setSelectedMethod(method);
+                // Simulate payment processing
+                setTimeout(() => {
+                    clearCart();
+                    navigate('/thankyou');
+                }, 1000);
+            };
+
+            // Calculate totals
+            const subtotal = cartTotal;
+            const tax = subtotal * 0.18;
+            const total = subtotal + tax;
+
+            return (
+                <div className="min-h-screen bg-white flex flex-col">
+                    <header className="w-full flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white sticky top-0 z-50">
+                        <div className="flex items-center gap-2 cursor-pointer hover:text-primary transition-colors" onClick={() => navigate('/cart')}>
+                            <span className="material-symbols-outlined">arrow_back</span>
+                            <span className="font-bold text-lg">Back to Cart</span>
+                        </div>
+                        <h2 className="text-lg font-bold text-primary">Payment</h2>
+                        <div className="w-24"></div>
+                    </header>
+
+                    <main className="flex-grow flex flex-col items-center justify-center p-6">
+                        <div className="w-full max-w-md">
+                            {/* Order Summary */}
+                            <div className="bg-purple-50 rounded-2xl p-6 mb-6">
+                                <h3 className="text-lg font-bold text-primary mb-4">Order Summary</h3>
+                                <div className="space-y-2 text-sm">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600">Subtotal</span>
+                                        <span className="font-medium">${subtotal.toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600">Tax (18%)</span>
+                                        <span className="font-medium">${tax.toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600">Delivery</span>
+                                        <span className="font-medium text-green-600">FREE</span>
+                                    </div>
+                                    <div className="border-t border-purple-200 pt-2 mt-2">
+                                        <div className="flex justify-between">
+                                            <span className="font-bold text-primary">Total</span>
+                                            <span className="font-bold text-primary text-xl">${total.toFixed(2)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Payment Methods */}
+                            <h3 className="text-lg font-bold text-gray-800 mb-4">Select Payment Method</h3>
+                            <div className="space-y-3">
+                                {paymentMethods.map((method) => (
+                                    <button
+                                        key={method.id}
+                                        onClick={() => handlePayment(method.id)}
+                                        disabled={selectedMethod !== null}
+                                        className={`w-full p-4 rounded-xl border-2 flex items-center gap-4 transition-all ${
+                                            selectedMethod === method.id 
+                                                ? 'border-primary bg-purple-50 scale-[0.98]' 
+                                                : 'border-gray-200 hover:border-primary hover:bg-purple-50'
+                                        } ${selectedMethod !== null && selectedMethod !== method.id ? 'opacity-50' : ''}`}
+                                    >
+                                        <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                                            selectedMethod === method.id ? 'bg-primary text-white' : 'bg-purple-100 text-primary'
+                                        }`}>
+                                            <span className="material-symbols-outlined">{method.icon}</span>
+                                        </div>
+                                        <div className="text-left flex-1">
+                                            <p className="font-bold text-gray-800">{method.name}</p>
+                                            <p className="text-sm text-gray-500">{method.description}</p>
+                                        </div>
+                                        {selectedMethod === method.id && (
+                                            <div className="animate-spin">
+                                                <span className="material-symbols-outlined text-primary">progress_activity</span>
+                                            </div>
+                                        )}
+                                        {selectedMethod === null && (
+                                            <span className="material-symbols-outlined text-gray-400">chevron_right</span>
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Security Badge */}
+                            <div className="mt-8 flex items-center justify-center gap-2 text-sm text-gray-500">
+                                <span className="material-symbols-outlined text-green-600">verified_user</span>
+                                <span>100% Secure Payment</span>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        // --- Thank You Page ---
+        const ThankYouPage = () => {
+            const navigate = useNavigate();
+
+            return (
+                <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6">
+                    <div className="text-center max-w-md">
+                        {/* Success Animation */}
+                        <div className="mb-8 relative">
+                            <div className="w-32 h-32 mx-auto bg-purple-100 rounded-full flex items-center justify-center animate-pulse">
+                                <span className="material-symbols-outlined text-[64px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
+                                    check_circle
+                                </span>
+                            </div>
+                            <div className="absolute -top-2 -right-2 text-4xl animate-bounce">🎉</div>
+                            <div className="absolute -bottom-2 -left-2 text-3xl animate-bounce" style={{ animationDelay: '0.2s' }}>🎁</div>
+                        </div>
+
+                        {/* Thank You Message */}
+                        <h1 className="text-4xl md:text-5xl font-bold text-primary mb-4">
+                            Thanks for Ordering!
+                        </h1>
+                        <p className="text-lg text-gray-600 mb-8">
+                            Your gift is on its way. We'll send you a confirmation email with tracking details shortly.
+                        </p>
+
+                        {/* Order Info */}
+                        <div className="bg-purple-50 rounded-2xl p-6 mb-8">
+                            <div className="flex items-center justify-center gap-2 text-primary mb-2">
+                                <span className="material-symbols-outlined">local_shipping</span>
+                                <span className="font-bold">Estimated Delivery</span>
+                            </div>
+                            <p className="text-2xl font-bold text-gray-800">3-5 Business Days</p>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="space-y-3">
+                            <button 
+                                onClick={() => navigate('/')}
+                                className="w-full h-14 bg-primary hover:bg-primary-dark text-white rounded-xl font-bold shadow-lg shadow-purple-200/50 transition-all flex items-center justify-center gap-2"
+                            >
+                                <span className="material-symbols-outlined">home</span>
+                                Back to Home
+                            </button>
+                            <button 
+                                onClick={() => navigate('/find')}
+                                className="w-full h-14 bg-white border-2 border-primary text-primary hover:bg-purple-50 rounded-xl font-bold transition-all flex items-center justify-center gap-2"
+                            >
+                                <span className="material-symbols-outlined">redeem</span>
+                                Send Another Gift
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            return (
+                <CartProvider>
+                    <MemoryRouter>
+                        <Routes>
+                            <Route path="/" element={<LandingPage />} />
+                            <Route path="/invite" element={<InvitePage />} />
+                            <Route path="/find" element={<FindGiftPage />} />
+                            <Route path="/loading" element={<LoadingPage />} />
+                            <Route path="/cart" element={<CartPage />} />
+                            <Route path="/payment" element={<PaymentPage />} />
+                            <Route path="/thankyou" element={<ThankYouPage />} />
+                        </Routes>
+                    </MemoryRouter>
+                </CartProvider>
+            );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+
+    </script>
+</body>
+
+</html>
